@@ -1,4 +1,4 @@
-package com.allright.servernotification.global.config;
+package org.allright.servernotification.global.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
