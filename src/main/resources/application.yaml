@@ -1,3 +1,6 @@
 spring:
   application:
     name: server-notification
+  jpa:
+    hibernate:
+      ddl-auto: validate
