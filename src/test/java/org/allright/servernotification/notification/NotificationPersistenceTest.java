@@ -1,0 +1,74 @@
+package org.allright.servernotification.notification;
+
+import jakarta.persistence.EntityManager;
+import jakarta.validation.Validator;
+import org.allright.servernotification.notification.domain.Notification;
+import org.allright.servernotification.notification.domain.NotificationChannel;
+import org.allright.servernotification.notification.domain.NotificationSourceType;
+import org.allright.servernotification.notification.dto.PublishNotificationRequest;
+import org.allright.servernotification.notification.repository.NotificationRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.ObjectMapper;
+
+import java.time.OffsetDateTime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest
+@Transactional
+class NotificationPersistenceTest {
+
+    @Autowired
+    private ObjectMapper mapper;
+
+    @Autowired
+    private Validator validator;
+
+    @Autowired
+    private NotificationRepository repository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Test
+    void storesRequestedChannelsOncePerNotification() {
+        var request = mapper.readValue("""
+                {
+                  "type": "SO_SHIPPED",
+                  "recipients": {
+                    "roles": ["BRANCH_MANAGER", "BRANCH_STAFF"],
+                    "branchCode": "BR-GN01",
+                    "employeeNumbers": []
+                  },
+                  "title": "발주 출고",
+                  "body": "SO-2026-0012가 출고되었습니다.",
+                  "sourceType": "SALES_ORDER",
+                  "sourceNo": "SO-2026-0012",
+                  "channels": ["INAPP", "PUSH", "INAPP"]
+                }
+                """, PublishNotificationRequest.class);
+        assertThat(validator.validate(request)).isEmpty();
+
+        var notification = Notification.builder()
+                .recipientEmployeeNumber("100001")
+                .type(request.type())
+                .title(request.title())
+                .body(request.body())
+                .sourceType(request.sourceType())
+                .sourceNo(request.sourceNo())
+                .channels(request.channels())
+                .createdAt(OffsetDateTime.parse("2026-12-04T10:00:00+09:00"))
+                .build();
+        Long id = repository.saveAndFlush(notification).getId();
+        entityManager.clear();
+
+        var saved = repository.findById(id).orElseThrow();
+        assertThat(saved.getSourceType()).isEqualTo(NotificationSourceType.SO);
+        assertThat(saved.getSourceNo()).isEqualTo("SO-2026-0012");
+        assertThat(saved.getChannels()).containsExactlyInAnyOrder(NotificationChannel.IN_APP, NotificationChannel.PUSH);
+        assertThat(saved.isRead()).isFalse();
+    }
+}

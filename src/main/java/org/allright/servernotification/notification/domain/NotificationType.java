@@ -1,9 +1,5 @@
 package org.allright.servernotification.notification.domain;
 
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-
-
 public enum NotificationType {
     // 구매 발주 승인
     PO_APPROVED,

@@ -5,10 +5,13 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.CreatedDate;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 
 @Entity
 @Table(name = "notifications")
@@ -37,16 +40,24 @@ public class Notification {
     @Column(nullable = false)
     private NotificationSourceType sourceType;
 
-    @Column(nullable = false)
+    // V1 알림의 숫자 참조는 조회용으로 보존한다.
+    @Column(name = "source_id", insertable = false, updatable = false)
     private Long sourceId;
 
+    @Column(name = "source_no", columnDefinition = "text")
+    private String sourceNo;
+
+    @ElementCollection
+    @CollectionTable(
+            name = "notification_channels",
+            joinColumns = @JoinColumn(name = "notification_id")
+    )
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private NotificationChannel channel;
+    @Column(name = "channel", nullable = false)
+    private Set<NotificationChannel> channels;
 
     private OffsetDateTime readAt;
 
-    @CreatedDate
     @Column(nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -57,8 +68,8 @@ public class Notification {
             String title,
             String body,
             NotificationSourceType sourceType,
-            Long sourceId,
-            NotificationChannel channel,
+            String sourceNo,
+            Collection<NotificationChannel> channels,
             OffsetDateTime createdAt
     ) {
         this.recipientEmployeeNumber = recipientEmployeeNumber;
@@ -66,9 +77,16 @@ public class Notification {
         this.title = title;
         this.body = body;
         this.sourceType = sourceType;
-        this.sourceId = sourceId;
-        this.channel = channel;
+        this.sourceNo = Objects.requireNonNull(sourceNo, "sourceNo");
+        if (channels == null || channels.isEmpty()) {
+            throw new IllegalArgumentException("알림 채널을 하나 이상 지정해야 합니다.");
+        }
+        this.channels = EnumSet.copyOf(channels);
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt");
+    }
+
+    public Set<NotificationChannel> getChannels() {
+        return Collections.unmodifiableSet(channels);
     }
 
     public boolean isRead() {
@@ -80,7 +98,4 @@ public class Notification {
             this.readAt = Objects.requireNonNull(readAt, "readAt");
         }
     }
-
-
-
 }
