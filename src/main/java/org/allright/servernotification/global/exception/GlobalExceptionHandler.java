@@ -2,6 +2,7 @@ package org.allright.servernotification.global.exception;
 
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.ElementKind;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.context.MessageSourceResolvable;
@@ -21,13 +22,18 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.StreamSupport;
 
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private final Clock clock;
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<Object> handleBusinessException(BusinessException exception, WebRequest request) {
@@ -51,7 +57,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .map(violation -> new ErrorResponse.FieldViolation(
                         violation.getPropertyPath().toString(), violation.getMessage()))
                 .toList();
-        return respond(exception, CommonErrorCode.VALIDATION_ERROR, errors, request);
+        return respond(exception, CommonErrorCode.VALIDATION_FAILED, errors, request);
     }
 
     @ExceptionHandler(ConcurrencyFailureException.class)
@@ -71,7 +77,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             Exception exception, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request
     ) {
         CommonErrorCode errorCode = switch (status.value()) {
-            case 400 -> CommonErrorCode.VALIDATION_ERROR;
+            case 400 -> CommonErrorCode.VALIDATION_FAILED;
             case 401 -> CommonErrorCode.UNAUTHENTICATED;
             case 403 -> CommonErrorCode.FORBIDDEN;
             case 404 -> CommonErrorCode.RESOURCE_NOT_FOUND;
@@ -135,7 +141,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             Exception exception, ErrorCode errorCode, HttpHeaders headers, HttpStatusCode status,
             List<ErrorResponse.FieldViolation> errors, WebRequest request
     ) {
-        String traceId = MDC.get("traceId");
+        String traceId = request.getHeader("X-Trace-Id");
+        if (traceId == null || traceId.isBlank()) {
+            traceId = MDC.get("traceId");
+        }
         if (traceId == null || traceId.isBlank()) {
             traceId = UUID.randomUUID().toString();
         }
@@ -147,7 +156,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 .addKeyValue("exceptionType", exception.getClass().getSimpleName())
                 .log("request_failed");
 
-        var response = new ErrorResponse(errorCode.getCode(), errorCode.getMessage(), traceId, errors);
+        var response = new ErrorResponse(status.value(), errorCode.getCode(), errorCode.getMessage(),
+                errors, traceId, OffsetDateTime.now(clock));
         HttpHeaders responseHeaders = HttpHeaders.copyOf(headers);
         responseHeaders.setContentType(MediaType.APPLICATION_JSON);
         return super.handleExceptionInternal(exception, response, responseHeaders, status, request);
