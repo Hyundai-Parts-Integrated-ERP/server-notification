@@ -1,6 +1,17 @@
 spring:
   application:
     name: server-notification
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 3s
   jpa:
     hibernate:
       ddl-auto: validate
+
+services:
+  user:
+    base-url: ${USER_AUTH_SERVICE_URL:http://localhost:8081}
+
+internal:
+  token: ${INTERNAL_TOKEN}
