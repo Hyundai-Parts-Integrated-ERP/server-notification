@@ -5,6 +5,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.OffsetDateTime;
 import java.util.Collection;
@@ -47,6 +48,7 @@ public class Notification {
     @Column(name = "source_no", columnDefinition = "text")
     private String sourceNo;
 
+    @BatchSize(size = 100)
     @ElementCollection
     @CollectionTable(
             name = "notification_channels",
