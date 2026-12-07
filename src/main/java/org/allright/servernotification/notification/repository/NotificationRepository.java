@@ -7,9 +7,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.OffsetDateTime;
 import java.util.Optional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
@@ -39,5 +41,20 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Notification> findByIdAndRecipientEmployeeNumber(
             Long id, String employeeNumber
+    );
+
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+                    UPDATE Notification n
+                    SET n.readAt = :readAt
+                    WHERE n.recipientEmployeeNumber = :employeeNumber
+                    AND n.readAt IS NULL
+                    AND :channel MEMBER OF n.channels
+            """)
+    int markAllAsRead(
+            @Param("employeeNumber") String employeeNumber,
+            @Param("channel") NotificationChannel channel,
+            @Param("readAt") OffsetDateTime readAt
     );
 }

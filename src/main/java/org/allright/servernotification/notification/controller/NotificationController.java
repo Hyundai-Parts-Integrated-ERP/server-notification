@@ -5,6 +5,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.allright.servernotification.notification.dto.GetNotificationResponse;
+import org.allright.servernotification.notification.dto.ReadAllResponse;
 import org.allright.servernotification.notification.dto.UnreadCountResponse;
 import org.allright.servernotification.notification.service.NotificationService;
 import org.springframework.http.ResponseEntity;
@@ -44,6 +45,13 @@ public class NotificationController {
             @PathVariable("id") Long id
     ) {
         return ResponseEntity.ok(notificationService.markAsRead(employeeNumber, id));
+    }
+
+    @PatchMapping("/read-all")
+    public ResponseEntity<ReadAllResponse> markAllAsRead(
+            @RequestHeader(EMPLOYEE_NUMBER) @NotBlank String employeeNumber
+    ) {
+        return ResponseEntity.ok(notificationService.markAllAsRead(employeeNumber));
     }
 
 
