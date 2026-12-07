@@ -8,6 +8,7 @@ import org.allright.servernotification.notification.domain.NotificationType;
 import org.springframework.data.domain.Page;
 
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 
 public record GetNotificationResponse(
@@ -53,8 +54,11 @@ public record GetNotificationResponse(
             List<NotificationChannel> channels,
             @Schema(description = "readAt이 있으면 true", example = "true")
             boolean read,
-            @Schema(description = "최초 읽은 시각. 미읽음이면 null입니다. 같은 시각도 응답에 따라 +09:00 또는 UTC(Z)로 표시될 수 있습니다.",
-                    types = {"string", "null"}, example = "2026-11-25T10:05:00+09:00")
+            @Schema(
+                    description = "최초 읽은 시각. 미읽음이면 null입니다.",
+                    types = {"string", "null"},
+                    example = "2026-11-25T10:05:00+09:00"
+            )
             OffsetDateTime readAt,
             @Schema(example = "2026-11-25T10:00:00+09:00")
             OffsetDateTime createdAt
@@ -71,9 +75,15 @@ public record GetNotificationResponse(
                     notification.getSourceId(),
                     notification.getChannels().stream().sorted().toList(),
                     notification.isRead(),
-                    notification.getReadAt(),
-                    notification.getCreatedAt()
+                    toKst(notification.getReadAt()),
+                    toKst(notification.getCreatedAt())
             );
+        }
+
+        private static OffsetDateTime toKst(OffsetDateTime dateTime) {
+            return dateTime == null
+                    ? null
+                    : dateTime.withOffsetSameInstant(ZoneOffset.ofHours(9));
         }
     }
 }
