@@ -9,6 +9,9 @@ spring:
     hibernate:
       ddl-auto: validate
 
+springdoc:
+  default-produces-media-type: application/json
+
 services:
   user:
     base-url: ${USER_AUTH_SERVICE_URL:http://localhost:8081}
