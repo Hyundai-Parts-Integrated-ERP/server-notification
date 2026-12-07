@@ -2,9 +2,15 @@ package org.allright.servernotification.notification.service;
 
 import lombok.RequiredArgsConstructor;
 import org.allright.servernotification.notification.domain.Notification;
+import org.allright.servernotification.notification.domain.NotificationChannel;
+import org.allright.servernotification.notification.dto.GetNotificationResponse;
 import org.allright.servernotification.notification.dto.PublishNotificationRequest;
 import org.allright.servernotification.notification.dto.PublishNotificationResponse;
+import org.allright.servernotification.notification.dto.UnreadCountResponse;
 import org.allright.servernotification.notification.repository.NotificationRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,6 +54,34 @@ public class NotificationService {
                 notificationIds,
                 notificationIds.size()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public GetNotificationResponse getNotifications(
+            String employeeNumber,
+            int page,
+            int size
+    ) {
+        Pageable pageable = PageRequest.of(page, size);
+
+        Page<Notification> notifications =
+                notificationRepository.findMyNotifications(
+                        employeeNumber,
+                        NotificationChannel.IN_APP,
+                        pageable
+                );
+
+        return GetNotificationResponse.from(notifications);
+    }
+
+    @Transactional(readOnly = true)
+    public UnreadCountResponse getUnreadCount(String employeeNumber) {
+        long count = notificationRepository.countUnreadNotification(
+                employeeNumber,
+                NotificationChannel.IN_APP
+        );
+
+        return new UnreadCountResponse(count);
     }
 
 
