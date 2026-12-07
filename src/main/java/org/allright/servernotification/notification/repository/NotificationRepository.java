@@ -1,0 +1,34 @@
+package org.allright.servernotification.notification.repository;
+
+import org.allright.servernotification.notification.domain.Notification;
+import org.allright.servernotification.notification.domain.NotificationChannel;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface NotificationRepository extends JpaRepository<Notification, Long> {
+    @Query("""
+                    SELECT n FROM Notification n
+                    WHERE n.recipientEmployeeNumber = :employeeNumber
+                    AND :channel MEMBER OF n.channels
+                    ORDER BY n.createdAt DESC, n.id DESC
+            """)
+    Page<Notification> findMyNotifications(
+            @Param("employeeNumber") String employeeNumber,
+            @Param("channel") NotificationChannel channel,
+            Pageable pageable
+    );
+
+    @Query("""
+                    SELECT COUNT(n) FROM Notification n
+                    WHERE n.recipientEmployeeNumber = :employeeNumber
+                    AND :channel MEMBER OF n.channels
+                    AND n.readAt IS NULL
+            """)
+    long countUnreadNotification(
+            @Param("employeeNumber") String employeeNumber,
+            @Param("channel") NotificationChannel channel
+            );
+}

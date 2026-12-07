@@ -8,8 +8,8 @@ import org.springframework.http.HttpStatus;
 @RequiredArgsConstructor
 public enum CommonErrorCode implements ErrorCode {
 
-    VALIDATION_ERROR(
-            HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", "입력값을 확인해 주세요."),
+    VALIDATION_FAILED(
+            HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "입력값을 확인해 주세요."),
     REQUEST_ERROR(
             HttpStatus.BAD_REQUEST, "REQUEST_ERROR", "요청을 처리할 수 없습니다."),
     UNAUTHENTICATED(

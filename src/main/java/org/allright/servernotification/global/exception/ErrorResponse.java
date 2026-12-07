@@ -1,14 +1,15 @@
 package org.allright.servernotification.global.exception;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
-
+import java.time.OffsetDateTime;
 import java.util.List;
 
 public record ErrorResponse(
+        int status,
         String code,
         String message,
+        List<FieldViolation> errors,
         String traceId,
-        @JsonInclude(JsonInclude.Include.NON_EMPTY) List<FieldViolation> errors
+        OffsetDateTime timestamp
 ) {
     public record FieldViolation(String field, String reason) {
     }
