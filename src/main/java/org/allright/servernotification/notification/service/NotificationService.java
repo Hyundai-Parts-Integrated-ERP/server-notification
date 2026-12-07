@@ -1,12 +1,14 @@
 package org.allright.servernotification.notification.service;
 
 import lombok.RequiredArgsConstructor;
+import org.allright.servernotification.global.exception.BusinessException;
 import org.allright.servernotification.notification.domain.Notification;
 import org.allright.servernotification.notification.domain.NotificationChannel;
 import org.allright.servernotification.notification.dto.GetNotificationResponse;
 import org.allright.servernotification.notification.dto.PublishNotificationRequest;
 import org.allright.servernotification.notification.dto.PublishNotificationResponse;
 import org.allright.servernotification.notification.dto.UnreadCountResponse;
+import org.allright.servernotification.notification.exception.NotificationErrorCode;
 import org.allright.servernotification.notification.repository.NotificationRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -82,6 +84,15 @@ public class NotificationService {
         );
 
         return new UnreadCountResponse(count);
+    }
+
+    @Transactional
+    public GetNotificationResponse.Content markAsRead(String employeeNumber, Long id) {
+        Notification notification = notificationRepository.findByIdAndRecipientEmployeeNumber(id, employeeNumber)
+                .orElseThrow(() -> new BusinessException(NotificationErrorCode.NOTIFICATION_ERROR_CODE));
+
+        notification.markAsRead(OffsetDateTime.now(clock));
+        return GetNotificationResponse.Content.from(notification);
     }
 
 

@@ -38,5 +38,13 @@ public class NotificationController {
         );
     }
 
+    @PatchMapping("/{id}/read")
+    public ResponseEntity<GetNotificationResponse.Content> markAsRead(
+            @RequestHeader(EMPLOYEE_NUMBER) @NotBlank String employeeNumber,
+            @PathVariable("id") Long id
+    ) {
+        return ResponseEntity.ok(notificationService.markAsRead(employeeNumber, id));
+    }
+
 
 }

@@ -1,12 +1,16 @@
 package org.allright.servernotification.notification.repository;
 
+import jakarta.persistence.LockModeType;
 import org.allright.servernotification.notification.domain.Notification;
 import org.allright.servernotification.notification.domain.NotificationChannel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import java.util.Optional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
     @Query("""
@@ -31,4 +35,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             @Param("employeeNumber") String employeeNumber,
             @Param("channel") NotificationChannel channel
             );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Notification> findByIdAndRecipientEmployeeNumber(
+            Long id, String employeeNumber
+    );
 }
