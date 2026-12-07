@@ -31,6 +31,7 @@ public class SwaggerConfig {
                                 내부 발행 API는 Gateway에 공개되지 않습니다. 알림 서버의 Swagger UI에서
                                 `internalToken`으로 인증하고 원 요청의 사번과 추적 ID를 전달하세요.
 
+                                사용자 API의 JWT 인증에 실패하면 Gateway가 401을 반환할 수 있습니다.
                                 오류 예시는 알림 서버 기준입니다. 입력 오류의 상세 사유는 errors 배열의 field와 reason에서 확인할 수 있습니다.
                                 """)
                         .version("v1"));

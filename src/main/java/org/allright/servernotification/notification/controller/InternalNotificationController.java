@@ -37,6 +37,24 @@ public class InternalNotificationController {
             응답은 알림 저장 결과이며 푸시나 이메일의 실제 전달을 보장하지 않습니다.
             """)
     @ApiResponse(responseCode = "202", description = "저장된 알림 ID 목록과 수신자 수", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "401",
+            description = "UNAUTHENTICATED · 내부 토큰이 없거나 유효하지 않습니다. User 서비스 인증 실패 시에도 반환됩니다.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
+                    examples = @ExampleObject(value = """
+                            {
+                              "status": 401, "code": "UNAUTHENTICATED", "message": "인증이 필요합니다.",
+                              "errors": [], "traceId": "trace-001", "timestamp": "2026-11-25T10:05:00+09:00"
+                            }
+                            """)))
+    @ApiResponse(responseCode = "403",
+            description = "FORBIDDEN · 수신자 조회 요청을 User 서비스가 권한 부족으로 거절했습니다.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
+                    examples = @ExampleObject(value = """
+                            {
+                              "status": 403, "code": "FORBIDDEN", "message": "접근 권한이 없습니다.",
+                              "errors": [], "traceId": "trace-001", "timestamp": "2026-11-25T10:05:00+09:00"
+                            }
+                            """)))
     @ApiResponse(responseCode = "503", description = "UPSTREAM_UNAVAILABLE · User 서비스에서 수신자를 조회하지 못했습니다.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = ErrorResponse.class),
                     examples = @ExampleObject(value = """
