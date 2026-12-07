@@ -1,8 +1,9 @@
 package org.allright.servernotification.global.auth;
 
+import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
-@NoArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class AuthHeaders {
     public static final String EMPLOYEE_NUMBER = "X-Employee-Number";
     public static final String ROLE = "X-User-Role";
