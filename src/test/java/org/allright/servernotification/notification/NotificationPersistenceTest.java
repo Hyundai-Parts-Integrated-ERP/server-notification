@@ -15,6 +15,10 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.time.OffsetDateTime;
 
+import static org.allright.servernotification.notification.NotificationTestFixture.notification;
+import static org.allright.servernotification.notification.domain.NotificationChannel.EMAIL;
+import static org.allright.servernotification.notification.domain.NotificationChannel.IN_APP;
+import static org.allright.servernotification.notification.domain.NotificationChannel.PUSH;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
@@ -70,5 +74,37 @@ class NotificationPersistenceTest {
         assertThat(saved.getSourceNo()).isEqualTo("SO-2026-0012");
         assertThat(saved.getChannels()).containsExactlyInAnyOrder(NotificationChannel.IN_APP, NotificationChannel.PUSH);
         assertThat(saved.isRead()).isFalse();
+    }
+
+    @Test
+    void bulkReadUpdatesOnlyUnreadInAppNotificationsOfTheRecipient() {
+        String owner = "BULK001";
+        OffsetDateTime firstReadAt = OffsetDateTime.parse("2026-11-25T10:05:00+09:00");
+        OffsetDateTime bulkReadAt = firstReadAt.plusMinutes(10);
+
+        var inApp = repository.save(notification(owner, IN_APP));
+        var mixed = repository.save(notification(owner, IN_APP, PUSH));
+        var pushOnly = repository.save(notification(owner, PUSH));
+        var emailOnly = repository.save(notification(owner, EMAIL));
+        var otherRecipient = repository.save(notification("BULK002", IN_APP));
+        var alreadyRead = repository.save(notification(owner, IN_APP));
+        alreadyRead.markAsRead(firstReadAt);
+        entityManager.flush();
+        entityManager.clear();
+
+        int updatedCount = repository.markAllAsRead(owner, IN_APP, bulkReadAt);
+
+        entityManager.clear();
+        assertThat(updatedCount).isEqualTo(2);
+        assertThat(storedReadAt(inApp).toInstant()).isEqualTo(bulkReadAt.toInstant());
+        assertThat(storedReadAt(mixed).toInstant()).isEqualTo(bulkReadAt.toInstant());
+        assertThat(storedReadAt(alreadyRead).toInstant()).isEqualTo(firstReadAt.toInstant());
+        assertThat(storedReadAt(pushOnly)).isNull();
+        assertThat(storedReadAt(emailOnly)).isNull();
+        assertThat(storedReadAt(otherRecipient)).isNull();
+    }
+
+    private OffsetDateTime storedReadAt(Notification notification) {
+        return repository.findById(notification.getId()).orElseThrow().getReadAt();
     }
 }
