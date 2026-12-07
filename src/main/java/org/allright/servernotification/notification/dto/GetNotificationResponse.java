@@ -36,7 +36,8 @@ public record GetNotificationResponse(
             String body,
             NotificationSourceType sourceType,
             String sourceNo,
-            Set<NotificationChannel> channels,
+            Long sourceId,
+            List<NotificationChannel> channels,
             boolean read,
             OffsetDateTime readAt,
             OffsetDateTime createdAt
@@ -50,7 +51,8 @@ public record GetNotificationResponse(
                     notification.getBody(),
                     notification.getSourceType(),
                     notification.getSourceNo(),
-                    Set.copyOf(notification.getChannels()),
+                    notification.getSourceId(),
+                    notification.getChannels().stream().sorted().toList(),
                     notification.isRead(),
                     notification.getReadAt(),
                     notification.getCreatedAt()
