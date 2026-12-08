@@ -5,16 +5,14 @@ import org.allright.servernotification.notification.domain.Notification;
 import org.allright.servernotification.notification.domain.NotificationChannel;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
 import java.time.OffsetDateTime;
 import java.util.Optional;
 
-public interface NotificationRepository extends JpaRepository<Notification, Long> {
+public interface NotificationRepository extends JpaRepository<Notification, Long>, JpaSpecificationExecutor<Notification> {
     @Query("""
                     SELECT n FROM Notification n
                     WHERE n.recipientEmployeeNumber = :employeeNumber
@@ -57,4 +55,6 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             @Param("channel") NotificationChannel channel,
             @Param("readAt") OffsetDateTime readAt
     );
+
+
 }

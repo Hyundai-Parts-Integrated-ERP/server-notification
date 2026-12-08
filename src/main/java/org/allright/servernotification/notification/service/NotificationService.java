@@ -10,8 +10,11 @@ import org.allright.servernotification.notification.repository.NotificationRepos
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
@@ -100,5 +103,37 @@ public class NotificationService {
         return new ReadAllResponse(updatedCount);
     }
 
+    @Transactional(readOnly = true)
+    public GetAdminNotificationResponse getAdminNotification(
+            String recipient,
+            OffsetDateTime from,
+            OffsetDateTime to,
+            int page,
+            int size
+    ) {
+        AdminNotificationPeriod period = AdminNotificationPeriod.of(from, to, clock);
 
+        Pageable pageable = PageRequest.of(
+                page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id")
+        );
+
+        Specification<Notification> filters = (root, query, builder) -> {
+            var createdAt = root.<OffsetDateTime>get("createdAt");
+            var withinPeriod = builder.and(
+                    builder.greaterThanOrEqualTo(createdAt, period.start()),
+                    builder.lessThan(createdAt, period.end())
+            );
+
+            if (!StringUtils.hasText(recipient)) {
+                return withinPeriod;
+            }
+            return builder.and(
+                    withinPeriod, builder.equal(root.get("recipientEmployeeNumber"), recipient)
+            );
+        };
+
+        return GetAdminNotificationResponse.from(
+                notificationRepository.findAll(filters, pageable)
+        );
+    }
 }
