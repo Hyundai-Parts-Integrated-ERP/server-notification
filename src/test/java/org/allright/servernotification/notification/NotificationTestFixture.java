@@ -14,6 +14,10 @@ final class NotificationTestFixture {
     }
 
     static Notification notification(String employeeNumber, NotificationChannel... channels) {
+        return notification(employeeNumber, OffsetDateTime.parse("2026-11-25T10:00:00+09:00"), channels);
+    }
+
+    static Notification notification(String employeeNumber, OffsetDateTime createdAt, NotificationChannel... channels) {
         return Notification.builder()
                 .recipientEmployeeNumber(employeeNumber)
                 .type(NotificationType.SO_SHIPPED)
@@ -22,7 +26,7 @@ final class NotificationTestFixture {
                 .sourceType(NotificationSourceType.SO)
                 .sourceNo("SO-2026-0012")
                 .channels(List.of(channels))
-                .createdAt(OffsetDateTime.parse("2026-11-25T10:00:00+09:00"))
+                .createdAt(createdAt)
                 .build();
     }
 }
