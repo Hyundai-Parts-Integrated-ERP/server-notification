@@ -2,7 +2,6 @@ package org.allright.servernotification.notification.service;
 
 import lombok.RequiredArgsConstructor;
 import org.allright.servernotification.global.exception.BusinessException;
-import org.allright.servernotification.global.exception.CommonErrorCode;
 import org.allright.servernotification.notification.domain.Notification;
 import org.allright.servernotification.notification.domain.NotificationChannel;
 import org.allright.servernotification.notification.dto.*;
@@ -15,17 +14,15 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
-    private static final Duration MAX_ADMIN_PERIOD = Duration.ofDays(31);
-
     private final NotificationRepository notificationRepository;
     private final Clock clock;
 
@@ -114,23 +111,7 @@ public class NotificationService {
             int page,
             int size
     ) {
-        OffsetDateTime end;
-        if (to != null) {
-            end = to;
-        } else if (from != null) {
-            end = from.plus(MAX_ADMIN_PERIOD);
-        } else {
-            end = OffsetDateTime.now(clock);
-        }
-
-        OffsetDateTime start = from != null ? from : end.minus(MAX_ADMIN_PERIOD);
-
-        if (!start.isBefore(end)) {
-            throw new BusinessException(CommonErrorCode.VALIDATION_FAILED);
-        }
-        if (Duration.between(start, end).compareTo(MAX_ADMIN_PERIOD) > 0) {
-            throw new BusinessException(NotificationErrorCode.PERIOD_TOO_LONG);
-        }
+        AdminNotificationPeriod period = AdminNotificationPeriod.of(from, to, clock);
 
         Pageable pageable = PageRequest.of(
                 page, size, Sort.by(Sort.Direction.DESC, "createdAt", "id")
@@ -138,16 +119,16 @@ public class NotificationService {
 
         Specification<Notification> filters = (root, query, builder) -> {
             var createdAt = root.<OffsetDateTime>get("createdAt");
-            var period = builder.and(
-                    builder.greaterThanOrEqualTo(createdAt, start),
-                    builder.lessThan(createdAt, end)
+            var withinPeriod = builder.and(
+                    builder.greaterThanOrEqualTo(createdAt, period.start()),
+                    builder.lessThan(createdAt, period.end())
             );
 
-            if (recipient == null) {
-                return period;
+            if (!StringUtils.hasText(recipient)) {
+                return withinPeriod;
             }
             return builder.and(
-                    period, builder.equal(root.get("recipientEmployeeNumber"), recipient)
+                    withinPeriod, builder.equal(root.get("recipientEmployeeNumber"), recipient)
             );
         };
 

@@ -94,16 +94,16 @@ public class AdminNotificationController {
     public GetAdminNotificationResponse getAdminNotification(
             @Parameter(hidden = true)
             @RequestHeader(name = ROLE, required = false) String role,
-            @Parameter(description = "수신자 사번. 생략하면 모든 수신자를 조회합니다.", example = "BR002")
+            @Parameter(description = "수신자 사번. 생략하거나 빈 값이면 모든 수신자를 조회합니다.", example = "BR002")
             @RequestParam(name = "recipient", required = false) String recipient,
             @Parameter(description = "조회 시작 시각(포함). ISO 8601 오프셋 시각입니다.",
                     example = "2026-11-25T00:00:00+09:00", schema = @Schema(type = "string", format = "date-time"))
             @RequestParam(name = "from", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) OffsetDateTime from,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
             @Parameter(description = "조회 종료 시각(제외). 시작 시각보다 늦어야 합니다.",
                     example = "2026-11-26T00:00:00+09:00", schema = @Schema(type = "string", format = "date-time"))
             @RequestParam(name = "to", required = false)
-            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) OffsetDateTime to,
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
             @Parameter(description = "페이지 번호. 첫 페이지는 0입니다.")
             @RequestParam(name = "page", defaultValue = "0") @Min(0) int page,
             @Parameter(description = "페이지당 알림 수 (1~100)")
