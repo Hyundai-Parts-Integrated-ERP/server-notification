@@ -15,7 +15,6 @@ import org.allright.servernotification.global.exception.ErrorResponse;
 import org.allright.servernotification.notification.dto.PublishNotificationRequest;
 import org.allright.servernotification.notification.dto.PublishNotificationResponse;
 import org.allright.servernotification.notification.service.NotificationService;
-import org.allright.servernotification.notification.service.RecipientResolver;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,7 +28,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class InternalNotificationController {
     private final NotificationService notificationService;
-    private final RecipientResolver recipientResolver;
 
     @Operation(summary = "알림 발행", description = """
             역할로 조회한 활성 사용자와 직접 지정한 사번을 합쳐 수신자별로 알림 한 건을 저장합니다.
@@ -72,14 +70,8 @@ public class InternalNotificationController {
             @RequestHeader("X-Trace-Id") @NotBlank String traceId,
             @Valid @RequestBody PublishNotificationRequest request
     ) {
-        List<String> employeeNumbers = recipientResolver.resolve(
-                request.recipients(),
-                userId,
-                traceId
-        );
 
-        PublishNotificationResponse response = notificationService.publish(request, employeeNumbers);
-
-        return ResponseEntity.accepted().body(response);
+        return ResponseEntity.accepted()
+                .body(notificationService.publish(request, userId, traceId));
     }
 }

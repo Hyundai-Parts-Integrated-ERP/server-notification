@@ -29,7 +29,7 @@ public class UserClient {
 
     public List<UserResponse> findUsers(
             String role,
-            String branchCode,
+            String tenancyCode,
             String userId,
             String traceId
     ) {
@@ -40,8 +40,8 @@ public class UserClient {
                                 .queryParam("role", role)
                                 .queryParam("status", "ACTIVE");
 
-                        if (StringUtils.hasText(branchCode)) {
-                            uriBuilder.queryParam("branchCode", branchCode);
+                        if (StringUtils.hasText(tenancyCode)) {
+                            uriBuilder.queryParam("tenancyCode", tenancyCode);
                         }
 
                         return uriBuilder.build();

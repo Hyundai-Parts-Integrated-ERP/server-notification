@@ -39,7 +39,7 @@ public class RecipientResolver {
             for (String role : new LinkedHashSet<>(recipients.roles())) {
                 List<UserResponse> users = userClient.findUsers(
                         role,
-                        recipients.branchCode(),
+                        recipients.tenancyCode(),
                         userId,
                         traceId
                 );

@@ -10,6 +10,7 @@ import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
 
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long>, JpaSpecificationExecutor<Notification> {
@@ -34,7 +35,7 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     long countUnreadNotification(
             @Param("employeeNumber") String employeeNumber,
             @Param("channel") NotificationChannel channel
-            );
+    );
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Notification> findByIdAndRecipientEmployeeNumber(
@@ -56,5 +57,19 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             @Param("readAt") OffsetDateTime readAt
     );
 
+    @Modifying
+    @Query(value = """
+        INSERT INTO notification_publications (event_id)
+        VALUES (:eventId)
+        ON CONFLICT (event_id) DO NOTHING
+        """, nativeQuery = true)
+    int registerPublication(@Param("eventId") String eventId);
+
+    @Query("""
+        SELECT n.id FROM Notification n
+        WHERE n.eventId = :eventId
+        ORDER BY n.id
+        """)
+    List<Long> findPublishedIds(@Param("eventId") String eventId);
 
 }
