@@ -8,11 +8,7 @@ import lombok.NoArgsConstructor;
 import org.hibernate.annotations.BatchSize;
 
 import java.time.OffsetDateTime;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.EnumSet;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 @Entity
 @Table(name = "notifications")
@@ -30,6 +26,13 @@ public class Notification {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private NotificationType type;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private NotificationPriority priority;
+
+    @Column(name = "event_id", length = 128, updatable = false)
+    private String eventId;
 
     @Column(nullable = false, length = 200)
     private String title;
@@ -67,6 +70,8 @@ public class Notification {
     private Notification(
             String recipientEmployeeNumber,
             NotificationType type,
+            NotificationPriority priority,
+            String eventId,
             String title,
             String body,
             NotificationSourceType sourceType,
@@ -76,6 +81,8 @@ public class Notification {
     ) {
         this.recipientEmployeeNumber = recipientEmployeeNumber;
         this.type = type;
+        this.priority = priority == null ? NotificationPriority.NORMAL : priority;
+        this.eventId = eventId;
         this.title = title;
         this.body = body;
         this.sourceType = sourceType;

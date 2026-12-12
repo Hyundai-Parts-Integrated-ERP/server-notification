@@ -1,0 +1,2 @@
+ALTER TABLE notifications
+    ADD COLUMN priority VARCHAR(255) NOT NULL DEFAULT 'NORMAL';

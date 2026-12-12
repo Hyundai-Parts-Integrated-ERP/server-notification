@@ -6,5 +6,7 @@ public enum NotificationType {
     // 판매 주문 상품 출고
     SO_SHIPPED,
     // 재고 수량 부족 기준 도달
-    STOCK_LOW
+    STOCK_LOW,
+    // 출고
+    SO_REQUESTED
 }

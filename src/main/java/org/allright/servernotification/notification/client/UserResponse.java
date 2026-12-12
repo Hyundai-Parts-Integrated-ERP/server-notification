@@ -4,7 +4,7 @@ public record UserResponse(
         String employeeNumber,
         String name,
         String role,
-        String branchCode,
+        String tenancyCode,
         String status
 ) {
 }

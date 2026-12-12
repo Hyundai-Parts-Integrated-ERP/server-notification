@@ -1,10 +1,7 @@
 package org.allright.servernotification.notification.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
-import org.allright.servernotification.notification.domain.Notification;
-import org.allright.servernotification.notification.domain.NotificationChannel;
-import org.allright.servernotification.notification.domain.NotificationSourceType;
-import org.allright.servernotification.notification.domain.NotificationType;
+import org.allright.servernotification.notification.domain.*;
 import org.springframework.data.domain.Page;
 
 import java.time.OffsetDateTime;
@@ -40,6 +37,8 @@ public record GetNotificationResponse(
             Long id,
             @Schema(example = "SO_SHIPPED")
             NotificationType type,
+            @Schema(example = "HIGH")
+            NotificationPriority priority,
             @Schema(example = "발주 출고")
             String title,
             @Schema(example = "SO-2026-0012가 출고되었습니다.")
@@ -68,6 +67,7 @@ public record GetNotificationResponse(
             return new Content(
                     notification.getId(),
                     notification.getType(),
+                    notification.getPriority(),
                     notification.getTitle(),
                     notification.getBody(),
                     notification.getSourceType(),
