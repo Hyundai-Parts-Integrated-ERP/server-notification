@@ -13,6 +13,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
@@ -24,13 +25,26 @@ import java.util.List;
 @RequiredArgsConstructor
 public class NotificationService {
     private final NotificationRepository notificationRepository;
+    private final RecipientResolver recipientResolver;
     private final Clock clock;
 
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public PublishNotificationResponse publish(
             PublishNotificationRequest request,
-            List<String> employeeNumbers
+            String userId,
+            String traceId
     ) {
+        String eventId = request.eventId();
+
+        if (eventId != null && notificationRepository.registerPublication(eventId) == 0) {
+            List<Long> ids = notificationRepository.findPublishedIds(eventId);
+            return new PublishNotificationResponse(ids, ids.size());
+        }
+
+        List<String> employeeNumbers = recipientResolver.resolve(
+                request.recipients(), userId, traceId
+        );
+
         OffsetDateTime now = OffsetDateTime.now(clock);
 
         List<Notification> notifications = employeeNumbers.stream()
@@ -38,6 +52,7 @@ public class NotificationService {
                 .map(employeeNumber -> Notification.builder()
                         .recipientEmployeeNumber(employeeNumber)
                         .type(request.type())
+                        .priority(request.priority())
                         .title(request.title())
                         .body(request.body())
                         .sourceType(request.sourceType())

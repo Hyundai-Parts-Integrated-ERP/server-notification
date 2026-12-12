@@ -44,7 +44,7 @@ class NotificationPersistenceTest {
                   "type": "SO_SHIPPED",
                   "recipients": {
                     "roles": ["BRANCH_MANAGER", "BRANCH_STAFF"],
-                    "branchCode": "BR-GN01",
+                    "tenancyCode": "WH-BR-001",
                     "employeeNumbers": []
                   },
                   "title": "발주 출고",

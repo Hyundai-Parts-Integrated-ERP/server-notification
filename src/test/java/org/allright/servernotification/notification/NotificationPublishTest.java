@@ -3,6 +3,9 @@ package org.allright.servernotification.notification;
 import org.allright.servernotification.notification.repository.NotificationRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,11 +20,13 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 
+import static org.allright.servernotification.global.auth.AuthHeaders.EMPLOYEE_NUMBER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -82,26 +87,72 @@ class NotificationPublishTest {
                         """.formatted(recipients));
     }
 
-    @Test
-    void mergesDirectAndRoleRecipientsAndForwardsHeaders() throws Exception {
-        users.expect(requestTo("http://users.test/internal/users?role=BRANCH_MANAGER&status=ACTIVE&branchCode=BR-GN01"))
+    @ParameterizedTest
+    @ValueSource(strings = {"tenancyCode", "branchCode"})
+    void mergesDirectAndRoleRecipientsAndForwardsTenancyCode(String tenancyCodeField) throws Exception {
+        users.expect(requestTo("http://users.test/internal/users?role=BRANCH_MANAGER&status=ACTIVE&tenancyCode=WH-BR-001"))
                 .andExpect(header("X-Internal-Token", token))
                 .andExpect(header("X-User-Id", "HQ001"))
                 .andExpect(header("X-Trace-Id", "trace-1"))
                 .andRespond(withSuccess("""
-                        [{"employeeNumber":"BR001"},{"employeeNumber":"BR002"}]
+                        [{"employeeNumber":"BR001","tenancyCode":"WH-BR-001"},
+                         {"employeeNumber":"BR002","tenancyCode":"WH-BR-001"}]
                         """, MediaType.APPLICATION_JSON));
 
         long before = notifications.count();
         mvc.perform(publish("""
-                        {"roles":["BRANCH_MANAGER","BRANCH_MANAGER"],"branchCode":"BR-GN01",
+                        {"roles":["BRANCH_MANAGER","BRANCH_MANAGER"],"%s":"WH-BR-001",
                          "employeeNumbers":["BR001","HQ001"]}
-                        """).header("X-Internal-Token", token))
+                        """.formatted(tenancyCodeField)).header("X-Internal-Token", token))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.recipientCount").value(3))
                 .andExpect(jsonPath("$.notificationIds.length()").value(3));
         users.verify();
         assertThat(notifications.count()).isEqualTo(before + 3);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "HQ_STAFF, HIGH, SO-STAFF",
+            "HQ_MANAGER, URGENT, SO-MANAGER"
+    })
+    void publishesSalesOrderRequestToSelectedRoleAndExposesPriority(
+            String role, String priority, String recipientEmployeeNumber
+    ) throws Exception {
+        users.expect(requestTo("http://users.test/internal/users?role=%s&status=ACTIVE".formatted(role)))
+                .andRespond(withSuccess("""
+                        [{"employeeNumber":"%s"}]
+                        """.formatted(recipientEmployeeNumber), MediaType.APPLICATION_JSON));
+
+        mvc.perform(post("/internal/notifications")
+                        .header("X-Internal-Token", token)
+                        .header("X-User-Id", "BR001")
+                        .header("X-Trace-Id", "trace-so-requested")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "type": "SO_REQUESTED",
+                                  "priority": "%s",
+                                  "recipients": {"roles": ["%s"]},
+                                  "title": "새 발주 요청",
+                                  "body": "지점에서 부품 발주를 요청했습니다.",
+                                  "sourceType": "SALES_ORDER",
+                                  "sourceNo": "SO-2026-0012",
+                                  "channels": ["INAPP"]
+                                }
+                                """.formatted(priority, role)))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.recipientCount").value(1))
+                .andExpect(jsonPath("$.notificationIds.length()").value(1));
+
+        users.verify();
+        mvc.perform(get("/api/v1/notification/notifications").header(EMPLOYEE_NUMBER, recipientEmployeeNumber))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].type").value("SO_REQUESTED"))
+                .andExpect(jsonPath("$.content[0].priority").value(priority))
+                .andExpect(jsonPath("$.content[0].sourceType").value("SALES_ORDER"))
+                .andExpect(jsonPath("$.content[0].sourceNo").value("SO-2026-0012"));
     }
 
     @Test
