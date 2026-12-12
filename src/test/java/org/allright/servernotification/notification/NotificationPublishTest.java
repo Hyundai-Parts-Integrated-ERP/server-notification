@@ -22,12 +22,14 @@ import org.springframework.web.client.RestClient;
 
 import static org.allright.servernotification.global.auth.AuthHeaders.EMPLOYEE_NUMBER;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.client.ExpectedCount.once;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -87,6 +89,27 @@ class NotificationPublishTest {
                         """.formatted(recipients));
     }
 
+    private MockHttpServletRequestBuilder publishSalesOrderRequest(String role, String priority, String eventId) {
+        return post("/internal/notifications")
+                .header("X-Internal-Token", token)
+                .header("X-User-Id", "BR001")
+                .header("X-Trace-Id", "trace-so-requested")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {
+                          "type": "SO_REQUESTED",
+                          "priority": "%s",
+                          "recipients": {"roles": ["%s"]},
+                          "title": "새 발주 요청",
+                          "body": "지점에서 부품 발주를 요청했습니다.",
+                          "sourceType": "SALES_ORDER",
+                          "sourceNo": "SO-2026-0012",
+                          "channels": ["INAPP"],
+                          "eventId": "%s"
+                        }
+                        """.formatted(priority, role, eventId));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"tenancyCode", "branchCode"})
     void mergesDirectAndRoleRecipientsAndForwardsTenancyCode(String tenancyCodeField) throws Exception {
@@ -124,23 +147,7 @@ class NotificationPublishTest {
                         [{"employeeNumber":"%s"}]
                         """.formatted(recipientEmployeeNumber), MediaType.APPLICATION_JSON));
 
-        mvc.perform(post("/internal/notifications")
-                        .header("X-Internal-Token", token)
-                        .header("X-User-Id", "BR001")
-                        .header("X-Trace-Id", "trace-so-requested")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("""
-                                {
-                                  "type": "SO_REQUESTED",
-                                  "priority": "%s",
-                                  "recipients": {"roles": ["%s"]},
-                                  "title": "새 발주 요청",
-                                  "body": "지점에서 부품 발주를 요청했습니다.",
-                                  "sourceType": "SALES_ORDER",
-                                  "sourceNo": "SO-2026-0012",
-                                  "channels": ["INAPP"]
-                                }
-                                """.formatted(priority, role)))
+        mvc.perform(publishSalesOrderRequest(role, priority, "sales:so-requested:SO-2026-0012"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.recipientCount").value(1))
                 .andExpect(jsonPath("$.notificationIds.length()").value(1));
@@ -153,6 +160,29 @@ class NotificationPublishTest {
                 .andExpect(jsonPath("$.content[0].priority").value(priority))
                 .andExpect(jsonPath("$.content[0].sourceType").value("SALES_ORDER"))
                 .andExpect(jsonPath("$.content[0].sourceNo").value("SO-2026-0012"));
+    }
+
+    @Test
+    void repeatedEventReturnsOriginalNotificationIdsWithoutLookingUpRecipientsAgain() throws Exception {
+        users.expect(once(), requestTo("http://users.test/internal/users?role=HQ_STAFF&status=ACTIVE"))
+                .andRespond(withSuccess("""
+                        [{"employeeNumber":"SO-STAFF"}]
+                        """, MediaType.APPLICATION_JSON));
+
+        long before = notifications.count();
+        String eventId = "sales:so-requested:SO-2026-0012";
+        String firstResponse = mvc.perform(publishSalesOrderRequest("HQ_STAFF", "HIGH", eventId))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.recipientCount").value(1))
+                .andExpect(jsonPath("$.notificationIds.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+
+        mvc.perform(publishSalesOrderRequest("HQ_STAFF", "HIGH", eventId))
+                .andExpect(status().isAccepted())
+                .andExpect(content().json(firstResponse));
+
+        users.verify();
+        assertThat(notifications.count()).isEqualTo(before + 1);
     }
 
     @Test

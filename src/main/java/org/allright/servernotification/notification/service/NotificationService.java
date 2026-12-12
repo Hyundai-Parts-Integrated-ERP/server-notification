@@ -51,6 +51,7 @@ public class NotificationService {
                 .distinct()
                 .map(employeeNumber -> Notification.builder()
                         .recipientEmployeeNumber(employeeNumber)
+                        .eventId(eventId)
                         .type(request.type())
                         .priority(request.priority())
                         .title(request.title())
