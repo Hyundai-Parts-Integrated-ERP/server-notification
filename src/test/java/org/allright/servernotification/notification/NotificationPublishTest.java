@@ -163,6 +163,54 @@ class NotificationPublishTest {
     }
 
     @Test
+    void publishesReceiptDiscrepancyOnceToHeadOfficeManager() throws Exception {
+        users.expect(once(), requestTo("http://users.test/internal/users?role=HQ_MANAGER&status=ACTIVE&tenancyCode=HQ"))
+                .andRespond(withSuccess("""
+                        [{"employeeNumber":"HQ001","tenancyCode":"HQ"}]
+                        """, MediaType.APPLICATION_JSON));
+
+        String requestBody = """
+                {
+                  "type": "SO_RECEIVED_WITH_DISCREPANCY",
+                  "priority": "HIGH",
+                  "recipients": {"roles": ["HQ_MANAGER"], "tenancyCode": "HQ"},
+                  "title": "발주 도착 수량 차이",
+                  "body": "SO-2026-0012 도착 수량이 승인 수량과 다릅니다. 사유: 누락",
+                  "sourceType": "SALES_ORDER",
+                  "sourceNo": "SO-2026-0012",
+                  "channels": ["INAPP"],
+                  "eventId": "sales:so-received-with-discrepancy:SO-2026-0012"
+                }
+                """;
+        MockHttpServletRequestBuilder request = post("/internal/notifications")
+                .header("X-Internal-Token", token)
+                .header("X-User-Id", "BR001")
+                .header("X-Trace-Id", "trace-so-received")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestBody);
+        long before = notifications.count();
+        String firstResponse = mvc.perform(request)
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.recipientCount").value(1))
+                .andExpect(jsonPath("$.notificationIds.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(request)
+                .andExpect(status().isAccepted())
+                .andExpect(content().json(firstResponse));
+
+        users.verify();
+        assertThat(notifications.count()).isEqualTo(before + 1);
+        mvc.perform(get("/api/v1/notification/notifications").header(EMPLOYEE_NUMBER, "HQ001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].type").value("SO_RECEIVED_WITH_DISCREPANCY"))
+                .andExpect(jsonPath("$.content[0].sourceNo").value("SO-2026-0012"));
+        mvc.perform(get("/api/v1/notification/notifications").header(EMPLOYEE_NUMBER, "BR001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
     void repeatedEventReturnsOriginalNotificationIdsWithoutLookingUpRecipientsAgain() throws Exception {
         users.expect(once(), requestTo("http://users.test/internal/users?role=HQ_STAFF&status=ACTIVE"))
                 .andRespond(withSuccess("""
